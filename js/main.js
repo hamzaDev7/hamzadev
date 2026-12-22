@@ -332,6 +332,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     submitBtn.innerHTML = '<span>Message Sent!</span><i class="ph ph-check-circle"></i>';
                 }
                 showToast('Thank you! Your message has been sent successfully.');
+                try { if (localStorage.getItem('portfolioAnalytics') === 'yes' && typeof window.gtag === 'function') window.gtag('event', 'generate_lead', {method: 'contact_form'}); } catch (_) {}
                 contactForm.reset();
             } catch (err) {
                 showToast('Sorry, your message could not be sent. Please email me directly at hamzazahooryts@gmail.com');
@@ -782,4 +783,67 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
         if (!video.videoWidth && video.readyState < 2) hide();
     }, 5000);
+})();
+
+// Site-wide analytics: preserve opt-in across portfolio pages; never send contact details.
+(function portfolioMeasurement() {
+    if (!document.querySelector('script[src*="/_vercel/insights/script.js"]')) {
+        window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+        const vercel = document.createElement('script');
+        vercel.defer = true; vercel.src = '/_vercel/insights/script.js';
+        document.head.appendChild(vercel);
+    }
+    if (typeof window.enablePortfolioAnalytics !== 'function') {
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () { window.dataLayer.push(arguments); };
+        window.gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+        window.enablePortfolioAnalytics = function () {
+            if (document.getElementById('ga4-tag')) {
+                window.gtag('consent','update',{analytics_storage:'granted'});
+                return;
+            }
+            window.gtag('consent','update',{analytics_storage:'granted'});
+            window.gtag('js',new Date());
+            window.gtag('config','G-VH50ECRXZH',{allow_google_signals:false,allow_ad_personalization_signals:false});
+            const script=document.createElement('script');
+            script.id='ga4-tag'; script.async=true; script.src='https://www.googletagmanager.com/gtag/js?id=G-VH50ECRXZH';
+            document.head.appendChild(script);
+        };
+        let preference = null;
+        try { preference=localStorage.getItem('portfolioAnalytics'); } catch (_) {}
+        if (preference==='yes') window.enablePortfolioAnalytics();
+        const banner=document.createElement('aside');
+        banner.id='portfolio-analytics-settings';
+        banner.setAttribute('aria-label','Analytics preferences');
+        banner.hidden=Boolean(preference);
+        banner.style.cssText='position:fixed;z-index:9999;bottom:20px;left:20px;right:20px;max-width:440px;background:#fff;color:#151515;border:1px solid #dedede;border-radius:14px;padding:18px;box-shadow:0 10px 35px #0002;font:14px/1.5 system-ui';
+        banner.innerHTML='<strong>Optional analytics</strong><p style="margin:8px 0 12px">Allow Google Analytics to help me understand visits and improve this portfolio. <a href="/privacy.html" style="text-decoration:underline">Privacy details</a>.</p><button type="button" data-choice="yes" style="padding:10px 16px;border:0;border-radius:7px;background:#F14F26;color:white;cursor:pointer;font:inherit">Allow analytics</button> <button type="button" data-choice="no" style="padding:10px 16px;border:1px solid #aaa;border-radius:7px;background:white;color:#151515;cursor:pointer;font:inherit">Decline</button>';
+        document.body.appendChild(banner);
+        banner.addEventListener('click',function(e){
+            const choice=e.target.closest('button[data-choice]')?.dataset.choice;
+            if (!choice) return;
+            try {localStorage.setItem('portfolioAnalytics',choice);}catch(_){}
+            if(choice==='yes') window.enablePortfolioAnalytics();
+            else window.gtag('consent','update',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+            banner.hidden=true;
+        });
+        const footer=document.querySelector('footer');
+        if(footer){
+            const links=document.createElement('p');
+            links.style.cssText='padding:8px 16px;text-align:center;font-size:14px';
+            links.innerHTML='<a href="/privacy.html" style="color:inherit;text-decoration:underline">Privacy Policy</a> · <button type="button" style="background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer">Analytics preferences</button>';
+            links.querySelector('button').addEventListener('click',()=>{banner.hidden=false;});
+            footer.appendChild(links);
+        }
+    }
+    document.addEventListener('click', function (e) {
+        const link=e.target.closest && e.target.closest('a[href]');
+        if (!link || typeof window.gtag!=='function') return;
+        let agreed=false;
+        try {agreed=localStorage.getItem('portfolioAnalytics')==='yes';}catch(_){}
+        if (!agreed) return;
+        const href=link.getAttribute('href')||'';
+        const method=href.startsWith('mailto:')?'email':href.startsWith('tel:')?'phone':href.includes('wa.me/')?'whatsapp':null;
+        if(method) window.gtag('event','contact_click',{contact_method:method});
+    });
 })();
